@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aevum tUSD8 Invoice &amp; Stream Payroll</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0f17;color:#f8fafc;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5;padding:28px 20px;max-width:960px;margin:0 auto}
+.header{background:#131a26;border:1px solid #243044;padding:22px 24px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:20px;font-weight:700;letter-spacing:-0.01em;color:#f8fafc}
+.sub{font-size:13px;color:#94a3b8;margin-top:4px;font-family:ui-monospace,Consolas,monospace}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+.card{background:#131a26;border:1px solid #243044;padding:22px}
+h2{font-size:15px;font-weight:700;color:#38bdf8;margin-bottom:14px;text-transform:uppercase;letter-spacing:0.04em}
+label{display:block;font-size:13px;font-weight:600;color:#cbd5e1;margin-top:12px;margin-bottom:6px}
+input{width:100%;padding:11px 12px;background:#0b0f17;border:1px solid #2d3c54;color:#f8fafc;font-size:14px;font-family:ui-monospace,Consolas,monospace}
+input:focus{outline:none;border-color:#38bdf8}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{padding:11px 15px;background:#16a34a;color:#ffffff;border:none;font-size:13px;font-weight:700;cursor:pointer;letter-spacing:0.02em}
+button:hover{filter:brightness(1.08)}
+button.sec{background:#0284c7}
+button.warn{background:#ea580c}
+.status{margin-top:14px;padding:12px 14px;background:#0b0f17;border:1px solid #243044;font-size:13px;color:#e2e8f0;font-family:ui-monospace,Consolas,monospace;white-space:pre-line;min-height:44px}
+</style>
+</head>
+<body>
+<div class="header">
+  <div>
+    <h1>AEVUM tUSD8 INVOICE &amp; STREAMING PAYROLL</h1>
+    <div class="sub" id="wallet">Target Network: QDAY Aevum Testnet (Chain ID: 44005 / 0xabe5)</div>
+  </div>
+  <button class="sec" id="btnWallet">Connect EVM Wallet</button>
+</div>
+<div class="grid">
+  <div class="card">
+    <h2>1. tUSD8 Invoice (Confirmation of Payee)</h2>
+    <label for="payee">Payee Address (EVM)</label>
+    <input id="payee" value="0x6AAA25C1C5987615fEB0A3dB96489564Ef94E3E3">
+    <label for="amount">Amount (tUSD8)</label>
+    <input id="amount" type="number" value="250" min="1">
+    <label for="memo">Memo Reference</label>
+    <input id="memo" value="Milestone #1 Delivery" maxlength="120">
+    <div class="row">
+      <button id="btnCreateInv">Create Invoice</button>
+      <button class="sec" id="btnConfirmInv">Confirm Payee</button>
+      <button class="warn" id="btnSettleInv">Settle tUSD8</button>
+    </div>
+    <div id="invOut" class="status">Invoice State: None</div>
+  </div>
+  <div class="card">
+    <h2>2. Linear Streaming Payroll</h2>
+    <label for="sPayee">Recipient Address (EVM)</label>
+    <input id="sPayee" value="0x6AAA25C1C5987615fEB0A3dB96489564Ef94E3E3">
+    <label for="sAmount">Total Allocation (tUSD8)</label>
+    <input id="sAmount" type="number" value="1000" min="1">
+    <label for="sDur">Duration (seconds)</label>
+    <input id="sDur" type="number" value="1000" min="1">
+    <div class="row">
+      <button id="btnCreateStream">Create Stream</button>
+      <button class="sec" id="btnAdvanceStream">Advance +50% Time &amp; Claim</button>
+    </div>
+    <div id="strOut" class="status">Stream State: None</div>
+  </div>
+</div>
+<script>
+let invoice = null;
+let stream = null;
+const EVM_ADDR_RE = /^0x[a-fA-F0-9]{40}$/;
+
+document.getElementById('btnWallet').addEventListener('click', async () => {
+  if (!window.ethereum) {
+    document.getElementById('wallet').textContent = 'Wallet: No injected EIP-1193 provider (simulation mode active)';
+    return;
+  }
+  const accs = await window.ethereum.request({ method: 'eth_requestAccounts' });
+  const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+  document.getElementById('wallet').textContent = `Wallet: ${accs[0]} | Chain: ${chainId}`;
+});
+
+document.getElementById('btnCreateInv').addEventListener('click', () => {
+  const p = document.getElementById('payee').value.trim();
+  const a = Number(document.getElementById('amount').value);
+  const m = document.getElementById('memo').value.trim().slice(0, 120);
+  if (!EVM_ADDR_RE.test(p) || !Number.isFinite(a) || !(a > 0)) {
+    document.getElementById('invOut').textContent = 'Error: valid 0x40-hex payee and finite amount > 0 required';
+    return;
+  }
+  invoice = { id: 1, payee: p, amount: a, memo: m, confirmed: false, paid: false };
+  document.getElementById('invOut').textContent = `Invoice #1 CREATED (${a} tUSD8 -> ${p}) | confirmed=false | paid=false`;
+});
+
+document.getElementById('btnConfirmInv').addEventListener('click', () => {
+  if (!invoice) { document.getElementById('invOut').textContent = 'Error: create invoice first'; return; }
+  invoice.confirmed = true;
+  document.getElementById('invOut').textContent = `Invoice #1 PAYEE CONFIRMED (${invoice.payee}) | ready for settleInvoice(1)`;
+});
+
+document.getElementById('btnSettleInv').addEventListener('click', () => {
+  if (!invoice || !invoice.confirmed) {
+    document.getElementById('invOut').textContent = 'Revert: payee not confirmed';
+    return;
+  }
+  invoice.paid = true;
+  document.getElementById('invOut').textContent = `Invoice #1 SETTLED (${invoice.amount} tUSD8 transferred to ${invoice.payee})`;
+});
+
+document.getElementById('btnCreateStream').addEventListener('click', () => {
+  const p = document.getElementById('sPayee').value.trim();
+  const total = Number(document.getElementById('sAmount').value);
+  const dur = Number(document.getElementById('sDur').value);
+  if (!EVM_ADDR_RE.test(p) || !Number.isFinite(total) || !(total > 0) || !Number.isFinite(dur) || dur < 1) {
+    document.getElementById('strOut').textContent = 'Error: valid 0x40-hex recipient, finite amount > 0, and duration >= 1s required';
+    return;
+  }
+  stream = { id: 1, payee: p, total, dur, elapsed: 0, claimed: 0 };
+  document.getElementById('strOut').textContent = `Stream #1 ACTIVE (${total} tUSD8 over ${dur}s, rate=${(total / dur).toFixed(4)}/s)`;
+});
+
+document.getElementById('btnAdvanceStream').addEventListener('click', () => {
+  if (!stream) { document.getElementById('strOut').textContent = 'Error: create stream first'; return; }
+  stream.elapsed = Math.min(stream.dur, stream.elapsed + stream.dur * 0.5);
+  const vested = (stream.total * stream.elapsed) / stream.dur;
+  const payout = vested - stream.claimed;
+  stream.claimed = vested;
+  document.getElementById('strOut').textContent = `Stream #1 CLAIMED +${payout} tUSD8 (total claimed=${stream.claimed}/${stream.total})`;
+});
+</script>
+</body>
+</html>
